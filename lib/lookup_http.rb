@@ -79,8 +79,19 @@ class LookupHttp
       end
     end
 
+    retries = 0
+
     begin
       httpres = @http.request(httpreq)
+    rescue Errno::ECONNREFUSED, Net::ReadTimeout => e
+      if (retries += 1) <= 3
+        log_debug("Timeout (#{e}), retrying in #{retries} second(s)...")
+        sleep(retries)
+        retry
+      else
+        raise LookupHttp::LookupError, e.message unless @config[:failure] == 'graceful'
+        return
+      end
     rescue Exception => e
       raise LookupHttp::LookupError, e.message unless @config[:failure] == 'graceful'
       return
