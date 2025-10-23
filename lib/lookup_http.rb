@@ -80,13 +80,16 @@ class LookupHttp
     end
 
     retries = 0
+    retry_limit = @config[:retries] || 3
+    retry_interval = @config[:retry_interval] || 1
 
     begin
       httpres = @http.request(httpreq)
     rescue Errno::ECONNREFUSED, Net::ReadTimeout => e
-      if (retries += 1) <= 3
-        log_debug("Timeout (#{e}), retrying in #{retries} second(s)...")
-        sleep(retries)
+      if (retries += 1) <= retry_limit
+        retry_sleep = retries * retry_interval
+        log_debug("Timeout (#{e}), retrying in #{retry_sleep} second(s)...")
+        sleep(retry_sleep)
         retry
       else
         raise LookupHttp::LookupError, e.message unless @config[:failure] == 'graceful'
